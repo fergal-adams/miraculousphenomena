@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Irish Atlas of Miraculous Phenomena</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=Inclusive+Sans&display=swap');
+@import url('https://fonts.cdnfonts.com/css/new-kansas');
+@import url('https://fonts.cdnfonts.com/css/forma-djr-deck');
+
+:root{
+  --bg:#77CBFF;
+  --white:#fff;
+  --black:#111;
+  --active-bg:#77CBFF;
+  --sources-bg:#77CBFF;
+  --font-display:'Forevs Demo',serif;
+  --font-body:'Inclusive Sans',sans-serif;
+  --font-ui:'DM Sans',sans-serif;
+}
+
+@font-face{
+  font-family:'Forevs Demo';
+  src:url('https://fonts.cdnfonts.com/s/107606/ForevsDemoRegular.woff') format('woff');
+  font-weight:400;font-style:normal;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--black);font-family:var(--font-ui);}
+
+/* ── Shell ── */
+#shell{display:flex;height:100%;position:relative;}
+
+/* ── Title — overlays sidebar + map, not constrained to sidebar width ── */
+.h-title{
+  position:absolute;
+  top:48px;
+  left:48px;
+  width:650px;
+  color:#000;
+  font-family:'Forma DJR Deck',var(--font-display),sans-serif;
+  font-size:48px;
+  font-style:normal;
+  font-weight:400;
+  line-height:56px;
+  text-transform:uppercase;
+  z-index:10;
+  pointer-events:none;
+}
+
+/* ── Sidebar ── */
+#sidebar{
+  width:330px;
+  flex-shrink:0;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  padding:0 0 48px 48px;
+  padding-top:calc(48px + 3rem * 1.167 * 2 + 50px);
+  overflow-y:auto;
+  background:transparent;
+}
+
+/* Category panel */
+.sb-panel{
+  display:flex;
+  flex-direction:column;
+  width:250px;
+  margin-bottom:8px;
+}
+
+/* No header label — removed */
+.sb-cat-header{display:none;}
+
+/* Category rows */
+.cat-row{
+  display:flex;
+  width:250px;
+  padding:12px 16px;
+  align-items:center;
+  gap:12px;
+  cursor:pointer;
+  user-select:none;
+  background:var(--white);
+}
+.cat-row:hover{background:#f5f5f5;}
+.cat-row.active{
+  display:flex;
+  width:250px;
+  padding:12px 16px;
+  justify-content:space-between;
+  align-items:center;
+  background:var(--active-bg);
+}
+.cat-left{display:flex;align-items:center;gap:12px;}
+.cat-icon{
+  font-family:var(--font-ui);
+  font-size:1rem;
+  color:var(--black);
+  flex-shrink:0;
+  letter-spacing:0.02em;
+}
+.cat-name{
+  font-family:var(--font-body);
+  font-size:1rem;
+  font-weight:400;
+  letter-spacing:0.02em;
+  color:var(--black);
+  line-height:1;
+}
+.cat-name.dimmed{color:#bbb;}
+.cat-icon.dimmed{color:#bbb;}
+.cat-dismiss{
+  font-family:var(--font-ui);
+  font-size:24px;
+  color:var(--black);
+  line-height:1;
+  flex-shrink:0;
+  width:24px;height:24px;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* Period dropdown panel */
+.era-panel{
+  background:var(--white);
+  display:flex;
+  width:250px;
+  padding:12px 16px;
+  justify-content:space-between;
+  align-items:center;
+  cursor:pointer;
+  position:relative;
+}
+.era-select{
+  appearance:none;-webkit-appearance:none;
+  background:transparent;
+  border:none;
+  border-radius:0;
+  font-family:var(--font-body);
+  font-size:1rem;
+  font-weight:400;
+  letter-spacing:0.02em;
+  color:var(--black);
+  cursor:pointer;
+  outline:none;
+  width:100%;
+  padding-right:24px;
+}
+.era-arrow{
+  position:absolute;right:16px;top:50%;transform:translateY(-50%);
+  pointer-events:none;
+  font-family:var(--font-ui);
+  font-size:1rem;
+  color:var(--black);
+}
+.era-select option{
+  font-family:var(--font-body);
+  font-size:1rem;
+  font-weight:400;
+  letter-spacing:0.02em;
+  color:var(--black);
+  background:var(--white);
+  padding:12px 16px;
+}
+
+/* ── Map wrap ── */
+#map-wrap{flex:1;position:relative;overflow:hidden;}
+#map{width:100%;height:100%;position:relative;z-index:1;background:transparent;}
+.leaflet-container{background:transparent!important;}
+.leaflet-tile-pane{display:none!important;}
+.leaflet-map-pane{background:transparent!important;}
+.leaflet-pane{background:transparent!important;}
+
+/* ── Info card ── */
+/* Layout: icon box (60×60) + right column, separated by 2px gap */
+#info-card{
+  display:none;
+  position:absolute;z-index:1000;
+  flex-direction:row;
+  align-items:stretch; /* lets ic-right fill parent height so overflow-y:auto works */
+  gap:2px;
+  width:534px;max-width:calc(100% - 32px);
+  max-height:calc(100% - 16px);
+  overflow:hidden;
+}
+#info-card.open{display:flex;}
+
+/* Icon cell — 60×60, white, top-aligned */
+.ic-icon-box{
+  width:60px;height:60px;
+  flex-shrink:0;
+  align-self:flex-start;
+  background:var(--white);
+  border-radius:2px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-ui);
+  font-size:16px;
+  letter-spacing:0.02em;
+  color:var(--black);
+}
+
+/* Right column — two white blocks stacked with 2px gap, scrollable */
+.ic-right{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  overflow-y:auto;
+  min-height:0;
+  scrollbar-width:thin;
+  scrollbar-color:var(--black) transparent;
+}
+.ic-right::-webkit-scrollbar{width:3px;}
+.ic-right::-webkit-scrollbar-track{background:transparent;}
+.ic-right::-webkit-scrollbar-thumb{background:var(--black);}
+
+/* Main content block: location + title + body */
+.ic-main-block{
+  background:#F0F0F0;
+  border-radius:2px;
+  flex-shrink:0;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:18px 24px;
+}
+
+/* Top row inside main block: location string + close button */
+.ic-header-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-shrink:0;
+}
+.ic-location{
+  font-family:'Inclusive Sans',sans-serif;
+  font-size:16px;
+  line-height:20px;
+  letter-spacing:0;
+  color:var(--black);
+}
+.ic-close{
+  width:24px;height:24px;
+  cursor:pointer;
+  color:var(--black);background:none;border:none;
+  font-family:var(--font-ui);
+  font-size:24px;
+  padding:0;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.ic-close:hover{opacity:0.5;}
+
+/* Title — exact Figma spec */
+.ic-name{
+  color:#000;
+  font-family:'Forma DJR Deck',var(--font-display),sans-serif;
+  font-size:32px;
+  font-style:normal;
+  font-weight:400;
+  line-height:40px;
+}
+
+/* Video embed */
+.ic-video{margin:0;}
+.ic-video iframe{display:block;width:100%;aspect-ratio:16/9;}
+
+/* Body text — exact Figma spec */
+.ic-body{
+  color:#000;
+  font-family:'New Kansas',var(--font-body),sans-serif;
+  font-size:16px;
+  font-style:normal;
+  font-weight:400;
+  line-height:20px;
+  letter-spacing:0.32px;
+}
+.ic-body p{margin:0;}
+.ic-body p+p{margin-top:1em;}
+
+/* Sources block — separate white cell below main block */
+.ic-source{
+  background:var(--white);
+  border-radius:2px;
+  flex-shrink:0;
+  padding:18px 24px;
+  font-family:'Inclusive Sans',sans-serif;
+  font-size:16px;
+  line-height:20px;
+  letter-spacing:0;
+  color:var(--black);
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  word-break:break-word;
+}
+/* Source links in Figma green */
+.ic-source a{color:#40d91d;text-decoration:none;}
+.ic-source a:hover{opacity:0.7;}
+
+/* Hide legacy elements */
+.ic-cat,.ic-meta{display:none;}
+
+/* ── Markers ── */
+.miracle-icon{
+  background:none!important;border:none!important;
+  box-shadow:none!important;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-ui);
+  font-size:0.9rem;line-height:1;
+  color:var(--black);
+}
+.miracle-icon.dimmed{opacity:0.1!important;}
+
+.leaflet-control-attribution{display:none!important;}
+.leaflet-popup{display:none!important;}
+
+/* ── County labels ── */
+.county-label {
+  background: none;
+  border: none;
+  box-shadow: none;
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 400;
+  color: rgba(0,0,0,0.45);
+  white-space: nowrap;
+  pointer-events: none;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transform: translate(-50%, -50%);
+}
+
+/* ── Zoom controls ── */
+.leaflet-control-zoom{border:none!important;border-radius:0!important;box-shadow:none!important;}
+.leaflet-control-zoom a{
+  background:var(--white)!important;color:var(--black)!important;
+  border:none!important;border-radius:0!important;
+  font-family:var(--font-ui)!important;
+  width:32px!important;height:32px!important;line-height:32px!important;
+  font-size:1.1rem!important;font-weight:300!important;box-shadow:none!important;
+}
+.leaflet-control-zoom a:hover{background:var(--black)!important;color:var(--white)!important;}
+.leaflet-control-zoom-in{border-bottom:1px solid #eee!important;}
+
+/* ── Report a miracle link ── */
+#report-link{
+  position:absolute;
+  bottom:48px;
+  left:48px;
+  z-index:1001;
+}
+@media(max-width:600px){
+  #report-link{ left:30px; bottom:48px; }
+}
+.report-link{
+  color:#000;
+  font-family:'Inclusive Sans',sans-serif;
+  font-size:14px;
+  font-style:normal;
+  font-weight:400;
+  line-height:normal;
+  text-decoration-line:underline;
+  text-decoration-style:solid;
+  text-decoration-skip-ink:auto;
+  text-decoration-thickness:auto;
+  text-underline-offset:auto;
+  text-underline-position:from-font;
+  display:inline-block;
+}
+.report-link:hover{opacity:0.6;}
+
+/* ── Mobile controls ── */
+#mobile-controls{
+  display:none; /* hidden on desktop */
+  position:absolute;
+  bottom:30px;
+  left:30px;
+  width:330px;
+  max-width:calc(100% - 60px);
+  flex-direction:column;
+  gap:2px;
+  z-index:1000;
+}
+.mob-panel{
+  background:var(--white);
+  border-radius:2px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 24px;
+  position:relative;
+  width:100%;
+}
+.mob-select{
+  appearance:none;-webkit-appearance:none;
+  background:transparent;border:none;border-radius:0;
+  font-family:'Inclusive Sans',sans-serif;
+  font-size:14px;line-height:14px;
+  font-weight:400;letter-spacing:0.28px;
+  color:var(--black);
+  cursor:pointer;outline:none;
+  width:100%;padding-right:24px;
+}
+
+/* ── Mobile breakpoint ── */
+@media(max-width:600px){
+  /* Hide desktop sidebar */
+  #sidebar{display:none;}
+
+  /* Title — smaller, top-left */
+  .h-title{
+    top:30px;
+    left:30px;
+    font-size:40px;
+    line-height:48px;
+    width:calc(100% - 60px);
+  }
+
+  /* Show mobile controls */
+  #mobile-controls{display:flex;}
+
+  /* Hide zoom buttons — users pinch to zoom */
+  .leaflet-control-zoom{display:none!important;}
+
+  /* Info card — full-width bottom sheet */
+  #info-card{
+    position:absolute;
+    bottom:0!important;
+    left:0!important;
+    top:auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    max-height:60vh;
+    flex-direction:column;
+    border-radius:0;
+  }
+  .ic-icon-box{display:none;}
+  .ic-right{max-height:60vh;}
+}
+
+</style>
+</head>
+<body>
+<div id="shell">
+  <a class="report-link" id="report-link" href="#">Report a miracle</a>
+  <div id="sidebar">
+    <div class="h-title">Irish Atlas of<br>Miraculous Phenomena</div>
+    <!-- Category list -->
+    <div class="sb-panel">
+      <div id="cat-list"></div>
+    </div>
+    <!-- Period selector -->
+    <div class="era-panel">
+      <select class="era-select" id="era-select">
+        <option value="">All periods</option>
+        <option value="Pre-Christian">Pre-Christian</option>
+        <option value="Early Christian">Early Christian</option>
+        <option value="Medieval">Medieval</option>
+        <option value="Post-Medieval">Post-Medieval</option>
+        <option value="1879–1950">1879–1950</option>
+        <option value="1951–1984">1951–1984</option>
+        <option value="1985 onwards">1985 onwards</option>
+      </select>
+      <span class="era-arrow">↓</span>
+    </div>
+  </div>
+  <div id="map-wrap">
+    <div id="map"></div>
+    <!-- Mobile filter controls — shown only on small screens -->
+    <div id="mobile-controls">
+      <div class="mob-panel">
+        <select class="mob-select" id="mob-cat-select">
+          <option value="">All Categories</option>
+        </select>
+        <span class="era-arrow">↓</span>
+      </div>
+      <div class="mob-panel">
+        <select class="mob-select" id="mob-era-select">
+          <option value="">All periods</option>
+          <option value="Pre-Christian">Pre-Christian</option>
+          <option value="Early Christian">Early Christian</option>
+          <option value="Medieval">Medieval</option>
+          <option value="Post-Medieval">Post-Medieval</option>
+          <option value="1879–1950">1879–1950</option>
+          <option value="1951–1984">1951–1984</option>
+          <option value="1985 onwards">1985 onwards</option>
+        </select>
+        <span class="era-arrow">↓</span>
+      </div>
+    </div>
+    <div id="info-card">
+      <!-- Left: category icon cell -->
+      <div class="ic-icon-box" id="ic-cat-icon">✦</div>
+      <!-- Right: stacked content blocks -->
+      <div class="ic-right">
+        <!-- Main block: location row + title + body -->
+        <div class="ic-main-block">
+          <div class="ic-header-row">
+            <div class="ic-location" id="ic-meta"></div>
+            <button class="ic-close" onclick="closeCard()">×</button>
+          </div>
+          <div class="ic-name" id="ic-name"></div>
+          <div class="ic-video" id="ic-video"></div>
+          <div class="ic-body" id="ic-body"></div>
+        </div>
+        <!-- Sources block -->
+        <div class="ic-source" id="ic-source" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+var CATS={
+  marian_apparition:{label:"Marian Apparition",icon:"✦"},
+  moving_statue:{label:"Moving Statue",icon:"🕯"},
+  bleeding_statues:{label:"Bleeding / Weeping",icon:"💧"},
+  holy_well:{label:"Holy Well",icon:"◎"},
+  cursing_stones:{label:"Cursing Stones",icon:"◈"},
+  magic_hills:{label:"Magic Hills",icon:"△"},
+  incorrupt_bodies:{label:"Incorrupt Bodies",icon:"☽"},
+  other_miracle:{label:"Other Miracle",icon:"✶"}
+};
+var ENTRIES=[{"id":"knock-apparition","name":"Knock Apparition","category":"marian_apparition","county":"Mayo","lat":53.7908,"lng":-8.9176,"era":"1879","description":"On the evening of Thursday 21 August 1879, Mary McLoughlin, housekeeper to the parish priest of Knock, walked past the south gable of the church and saw three luminous figures standing against the wall. She assumed the priest had installed new statues and thought nothing more of it. Returning half an hour later with Mary Byrne, she saw them still there. Byrne ran to fetch her family.\n\nWithin the hour, fifteen people had gathered in the pouring rain. They knelt at the ditch opposite the gable and recited the rosary. Patrick Hill, eleven years old, crossed into the chapel yard and came close enough, he later swore, to look into the open book held by the third figure and see the lines and the letters. Bridget Trench, an old woman, went forward to kiss the feet of the Virgin and felt nothing but the wall. Five-year-old John Curry, too small to see over the ditch, asked Hill to lift him up so he could see the \"grand babies\".\n\nThe figures did not speak or move. The ground under them was dry. The rest of the gable was wet.\n\nOn 8 October 1879, Archbishop MacHale's commission took sworn depositions from all fifteen witnesses. Their ages ranged from five to seventy-four. The commission found the testimonies \"trustworthy and satisfactory\". In 1936 a second commission re-examined the two surviving witnesses. Mary O'Connell (née Byrne), then 86, gave her evidence from her deathbed: \"I am quite clear about everything I have said, and I make this statement knowing I am going before my God.\"","era_bucket":"1879–1950","source":"Sworn depositions of the fifteen witnesses, October 1879. Published: J. MacPhilpin, The Apparitions and Miracles at Knock (1880). Full text: http://cdn.thejournal.ie/media/2014/08/the-15-depositions-arranged-alphabetically.pdf — Second Commission of Enquiry, 1935–36."},{"id":"melleray-grotto","name":"Melleray Grotto Apparitions","category":"marian_apparition","county":"Waterford","lat":52.2289,"lng":-7.9742,"era":"1985","description":"The grotto sits one mile below the Cistercian monastery of Mount Melleray, set high on a cliff face in the Knockmealdown mountains above the Monavugga river. The monks built it in 1982. On the afternoon of 16 August 1985, sixteen-year-old Ursula O'Rourke was leaving after the rosary with her family when she looked back at the statue. The grotto's own leaflet records her account: \"Her hands were joined in prayer, and her head moved in a very slow reverent movement. North, South, East and West, the green shrubbery around her spun.\"\n\nOver eight more days, three additional witnesses came forward: local farmer Michael O'Donnell, who received the message \"Preserve Sunday for prayer\"; twelve-year-old Tom Cliffe; and his eleven-year-old cousin Barry Buckley, aged eleven. From 19 August, the two boys returned each evening, relaying messages aloud to the crowd. By day four, ninety-seven cars had been counted on the narrow road to the grotto. By 22 August the road outside Cappoquin was blocked for two miles; stewards noted some of the crowd was hostile. A public address system was rigged so the boys could speak messages into a microphone as they received them.\n\nThe recorded messages include: \"My message is peace and prayer — tell the people that the water is blessed.\" \"God is angry with the world. The people have ten years to improve and pray — if not, the devil will take over God's church.\" When a farmer asked the boys to request a sign about the harvest, the reply relayed was: \"When the people will pray more, the weather will improve.\"\n\nOn 24 August, the final day, Tom — alone, as Barry had not come — asked directly: \"Are you the mother of Jesus Christ?\" The recorded reply: \"I am.\" The Catholic Church has neither approved nor disapproved the events. The grotto remains an active devotional site.","era_bucket":"1985 onwards","source":"Day-by-day account compiled by the grotto: https://www.melleray.com/history/ — Irish Times, 19 August 2015 — Waterford News & Star, 18 August 2025: https://www.waterford-news.ie/news/40-years-since-the-moving-statue-apparitions-at-melleray-grotto_arid-67866.html"},{"id":"lady-island-wexford","name":"Lady Island","category":"marian_apparition","county":"Wexford","lat":52.1833,"lng":-6.3667,"era":"Medieval","description":"A low peninsula on a coastal lagoon in south Wexford, separated from the sea by a sandbar. Its foundation is attributed to St Abban, nephew of St Ibar, in the sixth century. In 1195 the Norman lord Milo de Lamporte built a castle here, the ruins of which still stand to four storeys. The Augustinian Canons regulated pilgrimages through the medieval period; a papal document from 1417, in the reign of Pope Martin V, granted indulgences to pilgrims. In 1607 Pope Paul V renewed the grant, specifying a plenary indulgence for those who visited on the Feast of the Assumption.\n\nWhen Cromwell's forces reached Wexford in October 1649, a boy snatched the crucifix from the altar of the nearby church of St Ibar and ran for the island. He was shot in the lake. The crucifix lay in the mud until 1887, when it was recovered and brought to the parish priest; it is now in the parish church with its history inscribed.\n\nSir Robert Southwell, secretary of state for Ireland, recorded the penitential practice in the eighteenth century: \"If any Lady, through indisposition, be loath to wett her feete, there are men allowed to doe it for them, they being present and paying half-a-crown for a fee. And this penance is effectual enuffe.\"\n\nPope Benedict XIV suppressed most Irish pilgrimages in the 1740s due to reported abuses but specifically exempted Our Lady's Island and Lough Derg. In 1986, the parish priest Fr Bob Staples told RTÉ that an official papal document from 1417 confirmed the site's continuous recognition: \"We have an official Papal document dating back to 1417, in the reign of Pope Martin V, granting indulgences to pilgrimages.\" Between mid-August and September that year, over fifty thousand people visited. The pattern — nine barefoot circuits of the island — continues annually.","era_bucket":"Medieval","source":"History of Our Lady's Island: https://www.ourladysisland.ie/history/ — RTÉ Archives, 'Pilgrimage to Lady's Island', 21 August 1986: https://www.rte.ie/archives/2016/0821/809657-pilgrimage-to-ladys-island/ — Sir Robert Southwell quoted in: Ireland's Holy Wells blog, March 2012: http://irelandsholywells.blogspot.com/2012/03/our-ladys-island-county-wexford.html"},{"id":"ballyhaunis-shrine","name":"Ballyhaunis Marian Shrine","category":"marian_apparition","county":"Mayo","lat":53.7667,"lng":-8.7667,"era":"1950s","description":"St Mary's Augustinian Friary was founded around 1430 by Jordan Dubh Mac Costello — the Mac Costellos were Hiberno-Norman, formerly the Nangle family — on a site that may already have held an Anglo-Norman castle. It was the second Augustinian community established in the west of Ireland. The friary received approximately 150 acres known as Abbey Quarter; the town grew up around it.\n\nThe friary was suppressed under the Henrician Reformation in the 1530s, destroyed in 1608, restored by 1641, and razed again by Cromwell's forces in 1649. The Augustinian friar Walter Jordan was murdered by soldiers during that campaign. A fifteenth-century window lost during a twentieth-century restoration was eventually found in a stonemason's yard on Knox Street and returned to its original position.\n\nThe interior is notable for large murals painted by Fr Edward Foran OSA, prior from 1907 to 1914, who trained in Rome and used local people as models for the figures. The floor in front of the high altar carries a mosaic of the Augustinian motto: Tolle Lege — Take and Read — a reference to Augustine's conversion. The friary became a Marian pilgrimage site in the nineteenth century, drawing people from across Connacht to have their intentions included in Masses. Canon James Waldron of Ballyhaunis was one of three principal investigators on the 1879 Knock commission of inquiry.","era_bucket":"1951–1984","source":"Ballyhaunis Friary website: https://ballyhaunisfriary.ie/514-2/ — Rev. John O'Connor OSA, The Ballyhaunis Friary (GREENSprint, 1996) — Knock commission membership: Knock Shrine history, https://www.knockshrine.ie/history/"},{"id":"lady-well-tourmakeady","name":"Our Lady's Well, Tourmakeady","category":"marian_apparition","county":"Mayo","lat":53.6489,"lng":-9.3611,"era":"19th century","description":"Tourmakeady — Tuar Mhic Éadaigh, the bleaching green of the sons of Éadaigh — is a small Irish-speaking settlement on the western shore of Lough Mask. The well on the hillside above the village is associated in local tradition with visions of the Virgin reported by community members in the nineteenth century, details of which were collected by the Irish Folklore Commission. The site is unposted and reached by local knowledge. Coins, medals, and photographs have accumulated at the well as votive offerings. A small pattern persists on a reduced scale. The location is within the South Mayo Gaeltacht, and the oral traditions surrounding the well were recorded primarily through Irish.","era_bucket":"Post-Medieval","source":"National Folklore Collection, UCD — South Mayo Gaeltacht oral tradition. No formal Church investigation on record."},{"id":"our-lady-kilkieran","name":"Our Lady's Well, Kilkieran","category":"marian_apparition","county":"Galway","lat":53.3167,"lng":-9.75,"era":"19th century","description":"Kilkieran — Cill Chiaráin, the church of Ciarán — is a small fishing harbour on the Connemara coast of Galway Bay. The holy well here is associated in local tradition with apparitions of the Virgin reported by fishermen in the nineteenth century, described in accounts collected by the Irish Folklore Commission as a luminous figure seen at the water's edge or on the cliff above the harbour. The votive offerings at the site include model boats and fishing gear, reflecting the maritime community's original association with the apparition. The well is visited on pattern day. The wider area around Kilkieran Bay was extensively documented by the Schools' Collection in 1937–38.","era_bucket":"Post-Medieval","source":"National Folklore Collection — Schools' Collection, County Galway (1937–38): https://www.duchas.ie — No formal Church investigation on record."},{"id":"cong-apparition","name":"Cong Apparition","category":"marian_apparition","county":"Mayo","lat":53.5333,"lng":-9.2833,"era":"1880","description":"Cong — Conga, the isthmus — sits between Lough Corrib and Lough Mask on the Mayo–Galway border, the site of a twelfth-century Augustinian abbey founded by Turlough Mór O'Connor, High King of Ireland, in 1128. The abbey housed the Cross of Cong, an ornate processional cross commissioned around 1123 to enshrine a relic of the True Cross; it is now in the National Museum. In the months after the Knock apparition of August 1879, a Marian apparition was reported near the ruined abbey. Pilgrims came from surrounding parishes. The Canon of Knock at the time, Canon Ulick Bourke of Claremorris, was a key figure in publicising the wider Knock phenomenon and the apparitions that spread in its wake across Connacht. No formal Church investigation into the Cong report was conducted.","era_bucket":"1879–1950","source":"Context of post-Knock apparitions: Knock Shrine history, https://www.knockshrine.ie/history/ — Canon Bourke's role: Ballymaclinton blog, https://ballymaclinton.wordpress.com/tag/apparition/ — Cross of Cong: National Museum of Ireland."},{"id":"inchigeela-apparition","name":"Our Lady of the Valley, Inchigeela","category":"marian_apparition","county":"Cork","lat":51.8833,"lng":-9.1167,"era":"20th century","description":"Inchigeela — Inse Geimhleach, the island of the captives — is a village in the upper Lee valley above Macroom, in a landscape of wooded hillsides and flooded river meadows that became Lough Allua reservoir. A grotto set into a cliff face here became associated with reported visions in the mid-twentieth century, outside formal Church structures. The Lee valley was extensively documented by the Irish Folklore Commission in the 1930s; the Inchigeela area has a dense tradition of local religious custom associated with the Gaeltacht community that survived in this part of Cork into the twentieth century. No formal Church investigation of the grotto visions is on record.","era_bucket":"Post-Medieval","source":"National Folklore Collection — Cork material. No formal Church record of investigation."},{"id":"trinity-well-lough-key","name":"Trinity Well, Lough Key","category":"marian_apparition","county":"Roscommon","lat":53.9667,"lng":-8.2333,"era":"Early Christian","description":"Lough Key — Loch Cé — is a lake of islands in east Roscommon, subject of the Annals of Loch Cé, a chronicle compiled by the Mac Dermott family from the twelfth century. One island in the lake holds a spring venerated in the early Christian period under the name of the Trinity. The Mac Dermotts were patrons of a monastery on Trinity Island from the twelfth century; the ruins remain. The well later acquired Marian associations. A formal pattern associated with the well ceased in the nineteenth century, though informal visits continued. The annals compiled at the lake constitute one of the major sources for medieval Connacht history.","era_bucket":"Early Christian","source":"Annals of Loch Cé, ed. W.M. Hennessy (Rolls Series, 1871) — Historic Environment Ireland record, Trinity Island: https://www.archaeology.ie"},{"id":"knock-apparition-2","name":"Ballyhaunis Augustinian Vision","category":"marian_apparition","county":"Mayo","lat":53.77,"lng":-8.77,"era":"14th century","description":"The Augustinian friary at Ballyhaunis, founded around 1430 by Jordan Dubh Mac Costello, preserves in local tradition an account of a vision directing the location of the building. The friary was the second Augustinian house in the west of Ireland, and its foundation followed the pattern of Norman patronage of the mendicant orders in Connacht documented in the Mayo county annals. The vision account, which is not independently corroborated in surviving documents, is preserved in friary oral tradition as recorded in Rev. John O'Connor OSA's history of the house. The friary is distinct from the nearby parish church of St Patrick; it remains active as a place of worship and community heritage.","era_bucket":"Medieval","source":"Rev. John O'Connor OSA, The Ballyhaunis Friary (GREENSprint, 1996) — Mayo County history: https://www.mayo-ireland.ie/en/about-mayo/history/history-of-mayo-part2-400-to-1600.html"},{"id":"ballinspittle","name":"Ballinspittle Moving Statue","category":"moving_statue","county":"Cork","lat":51.6167,"lng":-8.6167,"era":"1985","description":"On the evening of Monday 22 July 1985, Kathy O'Mahony, caretaker of the grotto at Sheehy's Cross outside Ballinspittle, was out walking with her two daughters when she stopped to say the rosary. The statue, she told television news crews afterwards, appeared to her to be breathing or sighing, its hands moving. She said she was overcome with a sense of peace.\n\nWord reached the village that night. A father came home from the pub with the news and got his children out of bed in their pyjamas. By Tuesday there were 1,000 visitors. By the end of the first week CIE was running special bus services, 80 voluntary stewards were on duty at the grotto, and Cork County Council had erected temporary toilets. On 15 August, the feast of the Assumption, gardaí estimated more than 15,000 people came in a single day.\n\nNot all came to pray. Colm Crowley, a recent UCC graduate who would emigrate to London within the year, drove down from Cork city with a friend one Tuesday evening because everybody was talking about it. They came, he said, to have a laugh. Thousands were sitting on the embankment opposite the grotto. There was a hubbub. Then all at once the noise stopped. He looked at the statue. The head, he said, was shimmering — not the body, just the head. He turned to his friend. His friend was seeing it too. They left, he said, with their tails between their legs.\n\nGarda Sergeant John Murray, equally sceptical, went to the grotto the morning after the first reports to check for wires or trickery. He found none. He searched behind the statue and tried to move it. He could not explain what people were seeing.\n\nThe statue itself was a standard five-foot-eight-inch Lourdes model cast in concrete, made in the Marian Year of 1954 by Cork statue-maker Maurice O'Donnell. The Bishop of Cork, Michael Murphy, issued a statement calling for common sense and declined to visit the grotto in case it was seen as an endorsement. The Applied Psychology department at UCC concluded the phenomenon was an optical illusion. The world's press came anyway.\n\nOn 31 October 1985 — Samhain — a car pulled up at the grotto while a group was gathered in prayer. Three men got out carrying hammers and axes. In front of the crowd they hacked the face and hands from the statue, shouting that the worshippers were adoring false gods. The men — Robert Draper, Roy Murphy, and Anthony Fowler — were members of a Pentecostal sect and were charged with causing malicious damage in a place of divine worship. The judge at Portlaoise Circuit Court dismissed the case on the grounds that the grotto was not, in law, a place of divine worship. Robert Draper emerged from the court proclaiming he would demolish other roadside shrines. He later served six months in prison for smashing statues in Ballyfermot and Clondalkin. The Ballinspittle statue was restored by Maurice O'Donnell and returned to the grotto. Within six months the crowds had gone.","era_bucket":"1985 onwards","source":"Irish Examiner, 25 July 1985 (first press report). Irish Times, 6 August 1985 (crowds and witness accounts). RTÉ News footage and interviews, summer 1985. Irish Examiner retrospective, 2025 (Colm Crowley and Aisling Minihane testimony): https://www.irishexaminer.com/news/spotlight/arid-41546248.html — Portlaoise Circuit Court trial, March 1986. Encyclopedia.com account of the trial and statue-maker Maurice O'Donnell."},{"id":"templemore-statue","name":"Templemore Statues","category":"moving_statue","county":"Tipperary","lat":52.7833,"lng":-7.8333,"era":"1920 / 1985","description":"In August 1920, a sixteen-year-old named James Walsh reported statues in his home bleeding from the hands. Crowds of thousands gathered over several weeks, including British military and IRA members simultaneously. The reported phenomena ceased without explanation. In 1985, the town's Marian grottos became part of the nationwide moving statue reports. The 1920 episode was never formally investigated by the Church.","era_bucket":"1879–1950"},{"id":"holycross-moving","name":"Holycross Abbey Moving Statue","category":"moving_statue","county":"Tipperary","lat":52.6333,"lng":-7.8667,"era":"1985","description":"Holycross Abbey, which holds a relic of the True Cross venerated since the twelfth century, was the site of reported statue movement in 1985. The abbey had been restored and reopened to the public in 1975 after decades of disuse. Multiple witnesses on separate occasions reported the Marian statue in the abbey church moving. The relic itself draws pilgrims independently of the 1985 events.","era_bucket":"1985 onwards"},{"id":"granard-moving","name":"Granard Moving Statue","category":"moving_statue","county":"Longford","lat":53.7833,"lng":-7.5,"era":"1985","description":"The grotto at Granard was among the sites of reported statue movement in the summer of 1985. Multiple witnesses on different evenings reported the Virgin statue moving. The town had been in national public consciousness since January 1984 following the death of fifteen-year-old Ann Lovett at a grotto. No formal Church investigation of the 1985 events was conducted at this site.","era_bucket":"1985 onwards"},{"id":"asdee-moving","name":"Asdee Moving Statue","category":"moving_statue","county":"Kerry","lat":52.4667,"lng":-9.6167,"era":"1985","description":"The parish grotto at Asdee in north Kerry was among the sites of reported statue movement in the summer of 1985. Multiple independent witnesses described the figure moving on separate evenings. The phenomenon was reported to the local parish priest, who neither confirmed nor denied the accounts publicly.","era_bucket":"1985 onwards"},{"id":"mountrath-moving","name":"Mountrath Moving Statue","category":"moving_statue","county":"Laois","lat":52.9833,"lng":-7.4667,"era":"1985","description":"The Marian grotto at Mountrath was one of several midlands sites where statue movement was reported in the summer of 1985. Evening crowds gathered over a period of weeks. The episode is locally documented but received less national coverage than the Cork and Waterford sites.","era_bucket":"1985 onwards"},{"id":"cappagh-moving","name":"Cappagh Moving Statue","category":"moving_statue","county":"Tyrone","lat":54.6333,"lng":-7.1167,"era":"1985","description":"The grotto at Cappagh in County Tyrone was among the Northern Ireland sites of reported statue movement in 1985. Gatherings here were notably large and peaceful, occurring during a period of significant political tension. The reported phenomena followed the pattern documented at southern sites: multiple witnesses, sustained observation periods, and reports of motion or light emanating from the statue.","era_bucket":"1985 onwards"},{"id":"courtmacsherry-moving","name":"Courtmacsherry Moving Statue","category":"moving_statue","county":"Cork","lat":51.6333,"lng":-8.7,"era":"1985","description":"The roadside grotto at Courtmacsherry was among the West Cork sites reporting statue movement in summer 1985. The first reports came from fishermen. The grotto is positioned on a rise above the harbour village, visible from the water. Evening gatherings continued over several weeks.","era_bucket":"1985 onwards"},{"id":"cregg-moving","name":"Cregg Moving Statue","category":"moving_statue","county":"Roscommon","lat":53.8,"lng":-8.4333,"era":"1985","description":"A rural grotto in south Roscommon was the site of reported statue movement across multiple evenings in summer 1985, with witnesses on different nights providing consistent accounts of movement. The site received limited national media attention. The grotto remains maintained.","era_bucket":"1985 onwards"},{"id":"st-brigids-well","name":"St. Brigid's Well, Kildare","category":"holy_well","county":"Kildare","lat":53.1339,"lng":-6.91,"era":"Pre-Christian / Early Christian","description":"A spring within the grounds of the Black Abbey in Kildare town, on ground associated with Brigid's sixth-century monastery. Schoolchildren collecting folklore in Kildare in 1937–38 recorded what they heard from their parents and neighbours. One Kilcullen account states plainly: \"St. Brigid was going through Kilcullen one day and she took a drink out of a well there. It was then called St. Brigid's well.\" Another notes that on St Brigid's Day, 1 February, \"the nuns and people of Kilcullen go down and get bottles of holy water from it\" and that crosses made of rushes are left at the well. A third describes people going sick to the well, walking rounds, leaving rags tied to the tree — and bringing the water home.\n\nThe pattern at the Kildare town well was observed on 1 February until at least the early nineteenth century, attended, one account records, by people coming from miles around, with the pilgrimage and prayers at the well forming part of the day. An eternal flame at Brigid's nearby sanctuary was maintained by nineteen women in rotation until it was extinguished by the Bishop of Kildare in 1220. Clooties — cloths touched to a sick person — still hang from the tree above the well.","era_bucket":"Early Christian","source":"Dúchas Schools Collection, Kilcullen (B.) school, collector Seán deFréins, 1937–38: https://www.duchas.ie/en/cbes/5260471/5256559 | Kilcullen (Convent) school, Mona Christie, 1937–38. Main Manuscript Collection account of Kildare pattern day."},{"id":"st-gobnats-well","name":"St. Gobnat's Well, Ballyvourney","category":"holy_well","county":"Cork","lat":51.9,"lng":-9.1667,"era":"Early Christian (6th century)","description":"The great local saint is Gobnait Naomhtha, who built her church at Gortnatubrid, Ballyvourney, having seen there the nine white deer she was seeking as a sign to build her church. There also she is buried near the gate of the graveyard adjoining the old church. St Gobnait's Day is the 11th of February, a general holiday in Ballyvourney. On Whitsunday pattern day large crowds throng the village and perform rounds at the Blessed Well and the grave of the Saint. Anyone who ever saw a trout in St. Gobnait's Well was cured of complaints, and people often did, especially children.\n\nAnother story: a certain girl being in the district of Ballyvourney suffered from an incurable disease. All during her hours of agony she asked to be buried in St. Gobnait's Churchyard. It happened that the disease she suffered from did not prevent her from performing a novena of Rounds to St. Gobnait, consisting of twenty one rounds, fasting in the morning, in honour of the saint. When her novena was finished she visited the Holy Well and emptied the water out of it. It filled again, and there became visible at the bottom of the well a white fish. This was a sure sign that her request was granted, and she returned home cured.\n\nCollected from Mary Creed, Carrigaphooca, Co. Cork (told by her mother, a Ballyvourney woman). Schools' Collection, 1930s.","era_bucket":"Early Christian","source":"National Folklore Collection, Schools' Collection. Moanflugh school; informant: Mary Creed."},{"id":"tobernalt","name":"Tobernalt Holy Well","category":"holy_well","county":"Sligo","lat":54.25,"lng":-8.3667,"era":"Early Christian / Penal","description":"James Travers, about 84 years of age, of Garvagh, Co. Leitrim, tells the story this way. The most important holy well in Sligo or Leitrim is Tobbernalt. It is situated in County Sligo on the west shore of Lough Gill. It is said that in olden days St. Patrick celebrated mass at this well at the time he was converting the people of Connaught. In the Penal days mass was offered at this well when it was forbidden in churches, and many people flocked here in their bare feet. There is an annual pilgrimage to this well on Garland Sunday. On that morning mass is still offered at the well. Thousands flock from all over Ireland. During the whole day stations are performed by people disabled or in bad health. Many people are said to have been cured from diseases pronounced incurable by doctors. It is even reported that visions were seen at it.\n\nCollected from James Travers, age 84, Garvagh, Co. Leitrim, by Alice Dolan. Schools' Collection, 1930s.","era_bucket":"Early Christian","source":"National Folklore Collection, Schools' Collection. Informant: James Travers, aged 84, Garvagh, Co. Leitrim. https://www.duchas.ie/en/cbes/4605923/4602810/4642364"},{"id":"struell-wells","name":"Struell Wells","category":"holy_well","county":"Down","lat":54.3167,"lng":-5.7,"era":"Early Christian","description":"A complex of four wells in a valley two miles east of Downpatrick, associated with St. Patrick. Two stone bathing houses with roofs intact stand over separate wells — one for men, one for women. In the eighteenth century, documented crowds of thousands bathed in the wells on the eve of St. John's Day. The wells and bathing houses are among the best-preserved early Christian water shrine complexes in Ireland.","era_bucket":"Early Christian"},{"id":"st-bridgets-well-liscannor","name":"St. Bridget's Well, Liscannor","category":"holy_well","county":"Clare","lat":52.95,"lng":-9.3333,"era":"Pre-Christian / Early Christian","description":"A well at the base of the Cliffs of Moher containing an extraordinary volume of votive material: statues, photographs, rosary beads, crutches and walking sticks left as testimony to claimed cures, and thousands of written petitions. The volume and variety of offerings is among the densest of any Irish holy well. The pattern on Brigid's feast day draws substantial attendance.","era_bucket":"Early Christian"},{"id":"doon-well","name":"Doon Well","category":"holy_well","county":"Donegal","lat":54.9667,"lng":-7.9167,"era":"Early Christian","description":"The Rock of Doon stands about 20 feet high on a hill near Kilmacrennan. At this rock, according to tradition, some of the O'Donnells were inaugurated. Some distance to the north-east of this rock, Listor O'Friel once blessed a well in order that those who sought him for cures might visit it and take away the Holy Water. To-day people still go to the well of Father O'Friel, and one can see the evidence of its power in the crutches that the lame used to walk thither but did not need to return. The blind left their sticks, for they had to feel their way no longer. One night each year is set aside for a pilgrimage to Doon Well. Here the pilgrims remove their shoes and approach the place barefooted.\n\nThe finding of the well: once upon a time there was a priest named Father Gallagher who lived in Termon. There was a prayer sent out from the Pope to be said in all the chapels on Hallow Day, and this prayer Father Gallagher refused to say. The Pope silenced him for years for his disobedience. He took his blackthorn stick one morning and went to visit the Pope in Rome. When he went there the Pope asked him to leave his blackthorn stick. He did so and then returned. The first night he slept at home he dreamt that his blackthorn stick would spring up through the ground where the holy well was to be found. He went and prayed next morning on the spot, and his blackthorn sprang up through the ground, and the water followed it.\n\nCollected by Fanny Conaghan, Losset, Co. Donegal. Schools' Collection, 1930s.","era_bucket":"Early Christian","source":"National Folklore Collection, Schools' Collection. Collectors: Fanny Conaghan et al., Kilmacrennan school. https://www.duchas.ie/en/cbes/4428403/4404860/4514839 / https://www.duchas.ie/en/cbes/4493652/4407747/4519275"},{"id":"oughtmama-well","name":"St. Colman's Well, Oughtmama","category":"holy_well","county":"Clare","lat":53.05,"lng":-9.05,"era":"Early Christian (6th century)","description":"A well associated with St. Colman Mac Duagh above Ballyvaughan in the Burren, adjacent to the ruins of three early Christian churches he is said to have built. The well is undignposted and reached by a walk across limestone pavement. The pattern is observed annually. The three church ruins — in varying states of preservation — represent one of the few sites in Ireland where multiple early Christian structures of the same foundation survive.","era_bucket":"Early Christian"},{"id":"st-patricks-well-clonmel","name":"St. Patrick's Well, Clonmel","category":"holy_well","county":"Tipperary","lat":52.35,"lng":-7.7,"era":"Early Christian","description":"A spring near the old town wall of Clonmel associated with St. Patrick since the fifth century. The pattern here has continued into the twentieth century without interruption, unusual for an urban well site. The well has been formally maintained through a combination of civic and religious stewardship.","era_bucket":"Early Christian"},{"id":"lady-well-multyfarnham","name":"Lady Well, Multyfarnham","category":"holy_well","county":"Westmeath","lat":53.65,"lng":-7.3833,"era":"Early Christian","description":"A well behind the Franciscan friary at Multyfarnham, in continuous religious use since the thirteenth century. Clootie offerings — cloth strips tied to overhanging branches — are present, a pre-Christian votive practice. The well is visited year-round and on the feast of the Assumption.","era_bucket":"Early Christian"},{"id":"st-ronans-well","name":"St. Ronan's Well, Lough Meelagh","category":"holy_well","county":"Roscommon","lat":53.9833,"lng":-8.3,"era":"Early Christian","description":"A spring near the shore of Lough Meelagh associated with St. Ronan. Pattern rounds have been observed here continuously for over a millennium. The well is unignposted. The water has a detectable mineral content.","era_bucket":"Early Christian"},{"id":"inishmurray-cursing","name":"Clocha Breaca, Inishmurray","category":"cursing_stones","county":"Sligo","lat":54.4333,"lng":-8.6667,"era":"Early Christian / Medieval","description":"A collection of rounded sea-rolled stones on the altar known as Clocha Breaca — the Speckled Stones — within the sixth-century monastic enclosure on Inishmurray island, founded by St Molaise. To curse, the stones were turned counter-clockwise while naming the subject; turned clockwise, they blessed. The antiquarian William Wakeman, visiting in 1892, recorded only five decorated stones remaining on the altar, each engraved with a Greek cross within a circle. Patrick Heraughty, a native of the island, described the practice in a 1977 RTÉ radio documentary: the island was evacuated in 1948, ending centuries of continuous occupation. One stone was removed by an RUC constable stationed on the island, who hid it in his barracks to demonstrate his contempt for the custom. Several stones were removed around 2010 for 3D scanning and conservation. The cashel walls still stand up to five metres high.","source":"William Wakeman, Proceedings of the Royal Irish Academy, 1892. RTÉ Documentary on One, 'Speckled Stones – Cursing Stones of Ireland', 1977 (contributor: Patrick Heraughty, Inishmurray native). Dúchas Audio Collection: https://www.duchas.ie/en/cbef/6100186/6251585","era_bucket":"Early Christian"},{"id":"tory-cursing","name":"Cursing Stones, Tory Island","category":"cursing_stones","county":"Donegal","lat":55.2667,"lng":-8.2333,"era":"Pre-Christian / Medieval","description":"Tory Island's cursing stone, Cloch na Mallacht, stood at the west end of the island as part of the pilgrimage route An Turas Mór. On 22 September 1884, the Royal Navy gunboat HMS Wasp — carrying bailiffs to serve eviction notices on three tenant families on Inishtrahull — struck rocks directly beneath Tory's lighthouse at 3:45am and sank within half an hour. Of 58 crewmen, only six survived. The island's self-styled king, a man named Heggarty, later claimed the sinking was the result of turning the cursing stone. Fr Michael O'Donnell, the local priest — himself a noted Fenian who had opposed the evictions — was reportedly so enraged by the boast that he took the stones from their bullaun and threw them from the cliff above the wreck. The naval court of inquiry found only that 'want of due care and attention' had caused the loss. The stone has not been seen since. Only its pedestal, Cloch Arclai, remains.","source":"Naval court-martial record, 1884. Edinburgh naturalist James Sconce, Transactions of the Edinburgh Field Naturalists & Microscopical Society, 1902–07. Ciaran Conliffe, HeadStuff, 'The Cursing Stones of Tory Island'. Reconstructed from: https://dailyscribbling.com/the-odd-side-of-donegal/hms-wasp-and-the-cursing-stones-of-tory-island/","era_bucket":"Pre-Christian"},{"id":"killinagh-cursing","name":"Killinagh Cursing Stones","category":"cursing_stones","county":"Cavan","lat":54.1833,"lng":-7.6667,"era":"Medieval","description":"A large multiple bullaun stone on the shore of Lough MacNean Upper, beside the ruined twelfth-century church of Killinagh, near Blacklion. Also known as St Brigid's Stone, it holds fifteen or more depressions, each containing a rounded stone. The antiquarian W.F. Wakeman, researching the site in 1875, spoke with a local woman who recalled being brought to the stone as a child by her aged nurse, who 'performed devotions of some kind.' An old man of the neighbourhood told Wakeman: 'It was the custom, when any of the neighbours had a grudge against a real or supposed enemy and wished him harm, to proceed to the altar and anathematize him, at the same time turning the stones deposited in the basins.' The curse was not to be invoked lightly — if undeserved, it 'would descend in full force on the person or property of the utterer.' Harold Johnston, from nearby Blacklion, confirmed in a 1998 interview that the counter-clockwise turn was still known locally: 'If you wanted to put a curse on someone, you turned the stones anti-clockwise in the morning.'","source":"W.F. Wakeman, 'On the Bullàn, or Rock-Basin, as Found in Ireland', Proceedings of the Royal Irish Academy, vol. 1, 1889–91. Harold Johnston interview, 1998, cited at voicesfromthedawn.com/killinagh/","era_bucket":"Medieval"},{"id":"mac-dara-stone","name":"Cursing Stone, Mac Dara's Island","category":"cursing_stones","county":"Galway","lat":53.3167,"lng":-9.8,"era":"Early Christian","description":"Mac Dara's Island off the Connemara coast holds a stone with reputed cursing properties within the ruins of a sixth-century oratory. Fishermen historically saluted the island by dipping their sails when passing; failure to do so was considered to invite misfortune. The oratory is one of the oldest surviving stone churches in Ireland. The island is reached by currach and is still the site of a pattern in July.","era_bucket":"Early Christian"},{"id":"caher-island-stones","name":"Penitential / Cursing Stones, Caher Island","category":"cursing_stones","county":"Mayo","lat":53.7167,"lng":-9.9833,"era":"Early Christian","description":"Stations on the Caher Island pilgrimage circuit include stones used for both penitential and cursing purposes, with direction of turning determining the function. The stones are integrated into the pilgrimage route rather than held separately. The dual function — blessing and curse residing in the same object — is documented at several Irish sites.","era_bucket":"Early Christian"},{"id":"doon-fort-stones","name":"Cursing Stones, Doon Fort","category":"cursing_stones","county":"Donegal","lat":54.75,"lng":-8.4167,"era":"Medieval","description":"A stone fort on a lake island near Ardara was the site of a cursing practice surviving into living memory. Stones within the fort were turned with prescribed ritual against named individuals. The practice was community-regulated, with protocols understood by local practitioners.","era_bucket":"Medieval"},{"id":"declan-well-cursing","name":"Cursing Stones, Ardmore Peninsula","category":"cursing_stones","county":"Waterford","lat":51.95,"lng":-7.7167,"era":"Medieval","description":"A tradition of cursing stones along the Ardmore peninsula documented by nineteenth-century antiquarians. Flat stones kept at specific locations were turned widdershins against named enemies. Accounts emphasise the procedural specificity of the practice — the correct stone, the correct location, the correct words.","era_bucket":"Medieval"},{"id":"knockainey-cursing","name":"Cursing Stones, Knockainey","category":"cursing_stones","county":"Limerick","lat":52.4167,"lng":-8.45,"era":"Pre-Christian / Medieval","description":"Stones on the summit of Knockainey associated with the goddess Áine retain a documented cursing function into the Christian period. Knockainey is also associated with a fairy tradition involving Áine as queen of the Munster sidhe. The hill's summit has unobstructed views across most of Limerick and into Tipperary.","era_bucket":"Pre-Christian"},{"id":"cloncha-cursing","name":"Cursing Stone, Cloncha","category":"cursing_stones","county":"Donegal","lat":55.2667,"lng":-7.15,"era":"Medieval","description":"A stone at the early Christian site of Cloncha on the Inishowen peninsula with a documented cursing tradition. The site also contains a carved grave slab and a ruined church. The cursing stone was used in disputes over land and cattle, the two most common subjects of cursing stone use in the documentary record.","era_bucket":"Medieval"},{"id":"croagh-patrick","name":"Croagh Patrick","category":"other_miracle","county":"Mayo","lat":53.7606,"lng":-9.6581,"era":"Pre-Christian / Christian","description":"St. Patrick spent forty days and forty nights on top of Croagh Patrick. He tried to banish the devils from the mountain but he could not, so he sent for his bell which was in Aughagower. The pilgrim who was passing the monument where the bell was got it and handed it to the pilgrim before him, and so it was passed from hand to hand up the mountain to St. Patrick.\n\nWhen the clergy decided to build the summit chapel, they at first began laying the foundations at Murrisk below. When the men were clearing the foundation a bell was heard ringing every evening from the top of Croagh Patrick. So they ceased building the chapel there and built it at the top of the reek.\n\nThe serpents St. Patrick banished from Croagh Patrick fled into Lough Derg in Donegal, and it is said the water of that lake has had a brown colour ever since, and that is why it is called Loch Dearg.\n\nIn the village of Glenmore, about ninety years ago there lived a fairly old woman named Nora Smith. Nora was middling holy, and on the last Sunday of July she said she was making a pilgrimage to the Reek. She set off early in the morning, walked to Croagh Patrick, climbed the Reek, walked home again that evening, and arrived at five o'clock. She did the two journeys on foot.\n\nFrom Schools' Collection accounts, 1930s.","era_bucket":"Pre-Christian","source":"National Folklore Collection, Schools' Collection. Multiple accounts from Westport and Aughagower schools."},{"id":"lough-derg","name":"St. Patrick's Purgatory, Lough Derg","category":"other_miracle","county":"Donegal","lat":54.6058,"lng":-7.8392,"era":"Early Christian","description":"A pilgrimage on Station Island in Lough Derg involving three days of sleep deprivation, a single daily meal of black tea and dry toast, and repeated barefoot circuits of stone penitential beds. Pilgrims have attended since at least the sixth century. The site is referenced in medieval European literature as one of the entrances to Purgatory. Seamus Heaney's Station Island (1984) is set here. The pilgrimage season runs May to August.","era_bucket":"Early Christian"},{"id":"gravity-hill-castlebaldwin","name":"Gravity Hill, Castlebaldwin","category":"magic_hills","county":"Sligo","lat":54.05,"lng":-8.35,"era":"Ongoing","description":"A road near Castlebaldwin where stationary vehicles appear to roll uphill. The effect is a well-documented topographic illusion: the surrounding landscape creates a false horizon, causing a downhill slope to appear uphill. Reported gradient: approximately 1 in 50. The site is a local landmark and is visited regularly. Similar sites exist in counties Cork, Louth, and Antrim.","era_bucket":"1985 onwards"},{"id":"gravity-hill-cork","name":"Gravity Hill, Lissycasey Road","category":"magic_hills","county":"Cork","lat":51.88,"lng":-8.95,"era":"Ongoing","description":"A road section in west Cork where cars placed in neutral appear to roll uphill toward a local high point. The visual illusion is created by the profile of the surrounding hills masking the true horizon. The site has been measured by engineers; the road surface rises in the direction of apparent upward travel. Local accounts attribute the phenomenon to supernatural causes.","era_bucket":"1985 onwards"},{"id":"gravity-hill-louth","name":"Gravity Hill, Jenkinstown","category":"magic_hills","county":"Louth","lat":53.95,"lng":-6.38,"era":"Ongoing","description":"A stretch of road near Jenkinstown Park in County Louth where vehicles appear to move uphill unaided. The true slope of the road runs counter to visual perception due to the surrounding topography. The site is marked by local signage. Measured gradient runs downhill in the direction of apparent upward movement.","era_bucket":"1985 onwards"},{"id":"seven-wonders-fore","name":"Water Running Uphill, Fore","category":"magic_hills","county":"Westmeath","lat":53.6667,"lng":-7.1667,"era":"Early Christian (7th century)","description":"One of the Seven Wonders of Fore is a stream said to flow uphill through the valley. The hydrological explanation involves a spring emerging at an elevated point mid-valley, creating apparent upward flow depending on the section observed. The other six wonders: water that won't boil, wood that won't burn, a mill without a millrace, a monastery on a quaking bog, a stone raised by prayer, and an anchorite in a stone. All seven have partial geological or historical explanations that were not available to medieval observers.","era_bucket":"Early Christian"},{"id":"fairy-bridge-antrim","name":"Antrim Gravity Hill","category":"magic_hills","county":"Antrim","lat":54.78,"lng":-6.22,"era":"Ongoing","description":"A road in County Antrim where the apparent uphill roll of vehicles is among the most pronounced of any documented Irish site. The road descends toward a valley but the visual framing of the surrounding basalt uplands creates strong false horizon effects. The site has been included in paranormal tourism itineraries since the 1990s.","era_bucket":"1985 onwards"},{"id":"templemore-bleeding","name":"Templemore Bleeding Statues","category":"bleeding_statues","county":"Tipperary","lat":52.7833,"lng":-7.8333,"era":"1920","description":"On the night of 16 August 1920, the Northamptonshire Regiment burned the town hall and several businesses in Templemore in reprisal for the IRA's killing of RIC District Inspector Wilson. Two soldiers died in the fires. The following day, reports of 'supernatural manifestations accompanied by cures' appeared in local and national newspapers.\n\nThe Tipperary Star reported that statues 'from which blood had been oozing' had been brought by sixteen-year-old farm labourer James Walsh from his cottage in Curraheen to Thomas Dwan's yard on Main Street — 'and it was believed by local people that this action had saved the town from destruction'. The Limerick Leader: 'Our Lady had saved Templemore.'\n\nRIC County Inspector Dunlop reported to Dublin Castle on 31 August that over 15,000 pilgrims per day were arriving. A Catholic Times correspondent who travelled from Dublin described his train as packed with 'the halt, the maim and the blind'. He counted 8,000 people outside Dwan's shop, many having been there overnight. IRA commander Jimmy Leahy noted that some younger priests appeared to look 'upon Curraheen as another Lourdes, and James Walsh as a saint'. The parish priest, Rev. Kiely, refused to visit the statues: 'If it is a prank it will fizzle out. If not, why should I stop it?'\n\nCollins ordered Dan Breen to interrogate Walsh. Walsh was brought to Dublin; Collins waited in the next room. Breen reported back that Walsh 'was a fake'. Collins replied: 'One can't take any notice of what you say, Breen, because you have no religion.' Collins received a statue at his request and smashed it. Inside was an alarm clock connected to fountain pen inserts containing sheep's blood.\n\nOn 29 September the IRA killed two RIC constables on the pilgrimage route. Soldiers entered Dwan's yard and Walsh's cottage and removed the crutches and offerings left by pilgrims. Some put the crutches on and paraded through the streets. The pilgrims fled. The statues stopped bleeding. Walsh was sent to the Salesian College in Limerick. He emigrated to Australia in 1923 and died in Sydney in 1977, having never returned to Ireland.","era_bucket":"1879–1950","source":"Tipperary Star, August 1920. Limerick Leader, August 1920. RIC County Inspector Dunlop, report to Dublin Castle, 31 August 1920. Catholic Times correspondent (Rev. Collier), August 1920. Collins/Breen exchange: John Reynolds, The Templemore Miracles (History Press, 2019); History Ireland article: https://historyireland.com/the-templemore-miracles/"},{"id":"rathkeale-madonna","name":"Rathkeale Madonna Tree","category":"bleeding_statues","county":"Limerick","lat":52.5208,"lng":-8.9376,"era":"1985","description":"In January 1985, a figure resembling the Virgin Mary was identified in the exposed root system of a felled ash tree at the Church of Ireland graveyard in Rathkeale. Thousands of visitors came within days. The image, approximately 1.2 metres in height, was formed by the natural grain and root structure of the wood. It remains in situ. The site attracted visiting Traveller families in particular, for whom the apparition held specific significance.","era_bucket":"1985 onwards"},{"id":"granard-bleeding","name":"Bleeding Statue, Granard","category":"bleeding_statues","county":"Longford","lat":53.7833,"lng":-7.5,"era":"1987","description":"A statue of the Virgin in a private home in Granard was reported to bleed from the hands in 1987, two years after the town's moving statue events. The reports attracted local attention. The statue was examined but no formal investigation was conducted. The homeowner gave access to visitors for a period before the reports ceased.","era_bucket":"1985 onwards"},{"id":"inchicore-weeping","name":"Weeping Icon, Inchicore","category":"bleeding_statues","county":"Dublin","lat":53.3381,"lng":-6.3372,"era":"1994","description":"A statue of the Virgin in a private home in Inchicore, Dublin, was reported to produce an oily liquid from the eyes beginning in February 1994. The homeowner, a Filipino woman, allowed visitors over several months. Thousands attended. The liquid was examined and found to be of organic origin but not identified further. The Archbishop of Dublin advised the faithful to exercise caution. The phenomena were reported to have ceased in 1996.","era_bucket":"1985 onwards"},{"id":"mayo-weeping-statue","name":"Weeping Statue, Asdee","category":"bleeding_statues","county":"Kerry","lat":52.4667,"lng":-9.6167,"era":"1992","description":"A small plaster statue of the Virgin in a private home in Asdee, Kerry, was reported to produce tears in 1992. The owner opened the home to visitors. A local medical professional examined the liquid and could not identify a natural source. The statue had previously been at the centre of the 1985 moving statue reports in the same parish.","era_bucket":"1985 onwards"},{"id":"oliver-plunkett","name":"Incorrupt Head of Oliver Plunkett","category":"incorrupt_bodies","county":"Louth","lat":53.9747,"lng":-6.3934,"era":"1681","description":"The severed head of Oliver Plunkett, Archbishop of Armagh, executed at Tyburn in 1681, is preserved and displayed at St. Peter's Church, Drogheda. The head was retrieved from the fire where the rest of his remains were burned and has been displayed, with intervals, since the seventeenth century. Its current condition is attributed to a preservation process undertaken shortly after execution. Plunkett was canonised in 1975. The head is one of the most visited Catholic relics in Ireland.","era_bucket":"Post-Medieval"},{"id":"st-bregans-body","name":"Incorrupt Body, St. Colmcille","category":"incorrupt_bodies","county":"Donegal","lat":54.95,"lng":-8.33,"era":"597 AD","description":"St. Colmcille (Columba), who died on Iona in 597, was reported by his biographer Adomnán to show no signs of decay when examined shortly after death. His remains were moved multiple times — from Iona to Downpatrick (purportedly), and portions to Derry and Kells — during Viking raids. Multiple relics claimed as his bones were distributed across Ireland and Scotland. The incorruption accounts are in the hagiographic rather than forensic tradition.","era_bucket":"Early Christian"},{"id":"st-ita-remains","name":"Reputed Relics of St. Íte","category":"incorrupt_bodies","county":"Limerick","lat":52.4167,"lng":-8.6833,"era":"570 AD","description":"St. Íte of Killeedy, who died c.570 AD, was among the most venerated female saints of early Christian Ireland. Her remains were kept at Killeedy, County Limerick, and were reported to retain unusual properties in accounts written within a century of her death. The relics were a focus of pilgrimage until the dissolution of the monastery. The site at Killeedy contains a holy well still visited on her feast day (15 January).","era_bucket":"Early Christian"},{"id":"matt-talbot","name":"Matt Talbot","category":"incorrupt_bodies","county":"Dublin","lat":53.3498,"lng":-6.2603,"era":"1925","description":"Matt Talbot, a Dublin labourer who died on Granby Lane in June 1925, was found on examination to have chains and cords bound tightly around his body, mortifications he had worn for years. His body showed no decomposition when examined several days after death. The cause of death was heart failure. Talbot, a recovering alcoholic who had lived an extreme ascetic life, was declared Venerable by the Catholic Church in 1975. His remains are interred at St. Laurence O'Toole's Church, Dublin.","era_bucket":"1879–1950"},{"id":"incorrupt-ros-cre","name":"Incorrupt Nun, Roscrea","category":"incorrupt_bodies","county":"Tipperary","lat":52.95,"lng":-7.8,"era":"1791","description":"When a convent graveyard in Roscrea was cleared in 1791, the body of a nun who had died the previous century was found in an apparently uncorrupted state. The case was documented by the local bishop and submitted to Rome as part of a cause for beatification, though no formal process resulted. The body was reinterred.","era_bucket":"Post-Medieval"},{"id":"st-declans-stone","name":"St. Declán's Stone, Ardmore","category":"other_miracle","county":"Waterford","lat":51.95,"lng":-7.7,"era":"5th century","description":"A large boulder of non-local geology at the base of the cliff at Ardmore Beach, associated with St. Declán. The stone is said to have floated from Rome carrying Declán's bell and vestments and beached at Ardmore, indicating the location of his settlement. The boulder's geology is inconsistent with surrounding formations, consistent with glacial erratic deposition. Pilgrims crawl beneath the stone on Declán's feast day (24 July), a practice documented since at least the seventeenth century.","era_bucket":"Early Christian"},{"id":"brendan-voyage","name":"St. Brendan's Voyage","category":"other_miracle","county":"Kerry","lat":52.1333,"lng":-10.2667,"era":"6th century","description":"The Navigatio Sancti Brendani, a ninth-century Latin text based on earlier accounts, describes a seven-year Atlantic voyage by St. Brendan of Clonfert and seventeen monks, during which they encountered an island that proved to be a whale, a column of crystal, an island of giant sheep, and a land to the west of extraordinary beauty. In 1976–77, Tim Severin completed a transatlantic crossing in a currach constructed to the specifications described in the text, reaching Newfoundland. The voyage is considered evidence that early Irish monks had knowledge of or access to North Atlantic islands.","era_bucket":"Early Christian"},{"id":"kevin-blackbird","name":"St. Kevin and the Blackbird","category":"other_miracle","county":"Wicklow","lat":53.01,"lng":-6.3271,"era":"6th century","description":"St. Kevin of Glendalough extended his hand in prayer from his cell and a blackbird landed on his palm and laid eggs. He held his hand in the same position without food, water, or movement until the eggs hatched and the fledglings left, a period of approximately three weeks. The event is recorded in the Martyrology of Donegal and Kevin's biographies. A carved blackbird appears on his grave slab at Glendalough.","era_bucket":"Early Christian"},{"id":"fore-wonders","name":"Seven Wonders of Fore","category":"other_miracle","county":"Westmeath","lat":53.6667,"lng":-7.1667,"era":"Early Christian (7th century)","description":"Seven phenomena at Fore, County Westmeath, documented as miracles: water that flows uphill (a spring emerging mid-valley); water that will not boil (high mineral content); wood that will not burn (associated with a particular tree); a mill without a millrace (a mill powered by the uphill-flowing water); a monastery built on a quaking bog (Benedictine abbey, 1200s); a stone raised into place by prayer; and an anchorite in a stone (Patrick Beglan, who was enclosed in a cell attached to the church). The seventh wonder — the anchorite — is documented historically.","era_bucket":"Early Christian"},{"id":"inchagoill-stone","name":"Luguaedon Stone, Inchagoill","category":"other_miracle","county":"Galway","lat":53.55,"lng":-9.35,"era":"5th century","description":"A pillar stone on Inchagoill Island in Lough Corrib bearing the inscription LIE LUGUAEDON MACCI MENUEH — 'the stone of Luguaedon, son of Menueh'. Luguaedon is identified in tradition as the nephew and navigator of St. Patrick, buried on the island. The inscription uses a Latin formulaic structure that dates it to the fifth century, making it one of the oldest Latin-alphabet inscriptions in western Europe outside of Roman Britain.","era_bucket":"Early Christian"},{"id":"malachy-miracles","name":"Miracles of St. Malachy","category":"other_miracle","county":"Armagh","lat":54.35,"lng":-6.65,"era":"12th century","description":"St. Malachy (Máel Máedóc), Archbishop of Armagh, was attributed with two resurrections, multiple healings, and an exorcism in the Life written by Bernard of Clairvaux within years of Malachy's death in 1148. Bernard's account is considered unusually rigorous for its period, including named witnesses and specific locations. The Prophecy of the Popes attributed to Malachy — predicting every pope until the last — was first published in 1595 and is now considered a sixteenth-century forgery.","era_bucket":"Medieval"},{"id":"knockmoy-vision","name":"Knockmoy Abbey Vision","category":"other_miracle","county":"Galway","lat":53.4667,"lng":-8.7167,"era":"1190","description":"Cathal Crobhdearg O'Conor founded the Cistercian abbey at Knockmoy in 1190 following a reported vision or vow made before battle. The abbey contains one of the very few surviving medieval frescoes in Ireland, depicting the legend of the Three Living and the Three Dead — three kings confronted by three corpses. The fresco is dated to the thirteenth century and is partially legible.","era_bucket":"Medieval"},{"id":"lismore-vision","name":"Vision of Tnugdal","category":"other_miracle","county":"Waterford","lat":52.1333,"lng":-7.9333,"era":"1148","description":"Visio Tnugdali, written in 1148 by an Irish monk named Marcus at Regensburg, describes the otherworld journey of an Irish knight named Tnugdal who fell unconscious for three days and was guided through Hell and Heaven by an angel. It was one of the most widely copied texts of the medieval period, surviving in 150 manuscripts and translated into fifteen languages. The text draws on the Irish tradition of immrama — voyage tales — and influenced later medieval visions including possibly Dante's Commedia.","era_bucket":"Medieval"},{"id":"kilcummin-cursing","name":"Cursing Stone, Kilcummin","category":"cursing_stones","county":"Mayo","lat":54.2167,"lng":-9.2333,"era":"Early Christian / Post-medieval","description":"In the graveyard at Kilcummin, Co. Mayo, there was a stone said to carry extreme power of revenge. Teresa Kelly, a collector for the Schools' Collection in the 1930s, recorded the account of John Kelly, aged 81, of Carrowmore: 'There is a stone in the graveyard in Kilcummin and it is said that anyone who wanted revenge on their neighbour would turn the stone in the night and a great storm would rise and carry the person away. People from all parts of the world used to come and they used to turn the stone. There was one woman and she had badness in for her neighbour. She turned the stone in the night and immediately a great storm arose and the man was carried off.' The priests of Ballina eventually intervened. The stone was removed by John Lyons, Dean of Killala, and deposited under the altar of Ballina Cathedral when it was built in 1834. Jim Boland of Kilcummin confirmed this account in a 1977 RTÉ radio documentary on cursing stones.","source":"National Folklore Collection, Schools' Collection, Vol. 0141, p. 329. Collector: Teresa Kelly, Carrowmore, Co. Mayo. Informant: John Kelly, aged 81, Carrowmore. https://www.duchas.ie/en/cbes/4428031/4370188/4475406 — RTÉ Documentary on One, 'Speckled Stones – Cursing Stones of Ireland', 1977 (contributor: Jim Boland, Kilcummin).","era_bucket":"Early Christian"},{"id":"taghmon-apparition","name":"Taghmon Apparition","category":"marian_apparition","county":"Wexford","lat":52.3025,"lng":-6.6139,"era":"1971","era_bucket":"1951–1984","description":"Three boys — Eric Fenlon, Gerald O'Sullivan, and Con Quigley — were playing at the cattle mart bordering a disused cemetery on the outskirts of Taghmon when they reported seeing an apparition of a woman in blue. Two other children playing with them at the same spot saw nothing. The boys described a six-foot woman wearing a blue dress and a white shawl, the graveyard lit up with rays of light, the apparition lasting roughly two minutes.\n\nRTÉ's Newsbeat broadcast an account on 5 May 1971. One of the boys' mothers recalled: \"He came in for his lunch; he was a bit late and very excited... he said 'Mammy, I saw the Blessed Mother, the Blessed Virgin, down in the cemetery.' And I said, you're joking; you couldn't have seen the Blessed Virgin; come on in and have your dinner.\"\n\nThe reporter noted that local reaction was non-committal: \"Few will risk saying it wasn't an apparition or wasn't the Blessed Virgin just in case it happens again. It's one thing to argue with three local families, it's quite another to lose favour with the Lord.\" The clergy of the area gave no comment, which the RTÉ report noted had given the story more credence locally.\n\nRev. Professor Feichin O'Doherty, Head of Psychology at UCD, said he wished the Diocese of Ferns had issued a statement from the outset. He was confident those claiming to have seen apparitions were not lying, but that in younger age groups it was \"simply a case of their inability to distinguish between reality and imagery\".","source":"RTÉ Newsbeat, broadcast 5 May 1971. RTÉ Archives: https://www.rte.ie/archives/category/religion/2021/0421/1211144-apparition-in-wexford/","video_url":"YOUTUBE_ID_NEEDED"}];
+var IRELAND_COAST=[[-5.54, 55.2], [-5.61, 55.25], [-5.68, 55.29], [-5.85, 55.34], [-5.96, 55.36], [-6.05, 55.31], [-6.14, 55.27], [-6.17, 55.22], [-6.21, 55.22], [-6.28, 55.24], [-6.41, 55.23], [-6.51, 55.24], [-6.58, 55.26], [-6.65, 55.28], [-6.72, 55.27], [-6.78, 55.24], [-6.85, 55.23], [-6.92, 55.21], [-6.98, 55.19], [-7.04, 55.21], [-7.09, 55.24], [-7.13, 55.28], [-7.17, 55.31], [-7.22, 55.32], [-7.26, 55.34], [-7.31, 55.35], [-7.37, 55.36], [-7.42, 55.33], [-7.46, 55.28], [-7.5, 55.25], [-7.57, 55.22], [-7.64, 55.2], [-7.72, 55.21], [-7.8, 55.2], [-7.88, 55.2], [-7.96, 55.21], [-8.03, 55.2], [-8.07, 55.17], [-8.1, 55.14], [-8.13, 55.11], [-8.14, 55.07], [-8.11, 55.04], [-8.08, 55.01], [-8.1, 54.98], [-8.14, 54.96], [-8.19, 54.94], [-8.25, 54.93], [-8.3, 54.96], [-8.32, 54.99], [-8.36, 55.01], [-8.41, 54.99], [-8.44, 54.97], [-8.4, 54.95], [-8.37, 54.92], [-8.37, 54.89], [-8.41, 54.87], [-8.46, 54.87], [-8.51, 54.88], [-8.56, 54.87], [-8.6, 54.85], [-8.67, 54.84], [-8.75, 54.87], [-8.8, 54.87], [-8.82, 54.85], [-8.8, 54.83], [-8.76, 54.81], [-8.73, 54.79], [-8.72, 54.76], [-8.74, 54.73], [-8.78, 54.7], [-8.82, 54.68], [-8.88, 54.68], [-8.92, 54.69], [-8.96, 54.67], [-8.98, 54.65], [-9.0, 54.62], [-9.03, 54.59], [-9.07, 54.58], [-9.12, 54.58], [-9.16, 54.6], [-9.2, 54.64], [-9.25, 54.65], [-9.29, 54.65], [-9.35, 54.63], [-9.41, 54.6], [-9.44, 54.57], [-9.47, 54.55], [-9.51, 54.55], [-9.56, 54.54], [-9.6, 54.52], [-9.64, 54.49], [-9.67, 54.46], [-9.65, 54.44], [-9.62, 54.41], [-9.63, 54.38], [-9.67, 54.37], [-9.73, 54.36], [-9.8, 54.36], [-9.87, 54.36], [-9.92, 54.34], [-9.95, 54.31], [-9.97, 54.28], [-9.99, 54.25], [-10.0, 54.22], [-9.99, 54.19], [-9.97, 54.16], [-9.95, 54.14], [-9.94, 54.11], [-9.95, 54.08], [-9.97, 54.06], [-10.0, 54.04], [-10.04, 54.02], [-10.09, 54.01], [-10.09, 53.99], [-10.06, 53.97], [-10.0, 53.97], [-9.95, 53.99], [-9.92, 54.01], [-9.88, 54.0], [-9.85, 53.98], [-9.86, 53.95], [-9.9, 53.93], [-9.94, 53.93], [-9.95, 53.91], [-9.93, 53.89], [-9.87, 53.87], [-9.87, 53.85], [-9.9, 53.83], [-9.95, 53.82], [-10.01, 53.81], [-10.06, 53.79], [-10.09, 53.77], [-10.12, 53.74], [-10.12, 53.71], [-10.1, 53.69], [-10.07, 53.67], [-10.05, 53.65], [-10.03, 53.62], [-10.04, 53.6], [-10.07, 53.58], [-10.1, 53.57], [-10.14, 53.55], [-10.15, 53.52], [-10.14, 53.5], [-10.11, 53.47], [-10.06, 53.44], [-10.02, 53.42], [-10.0, 53.39], [-9.99, 53.36], [-10.01, 53.34], [-10.04, 53.33], [-10.06, 53.31], [-10.07, 53.28], [-10.06, 53.25], [-10.03, 53.23], [-9.99, 53.21], [-9.95, 53.19], [-9.89, 53.16], [-9.83, 53.13], [-9.82, 53.1], [-9.86, 53.08], [-9.88, 53.06], [-9.86, 53.04], [-9.81, 53.02], [-9.79, 53.0], [-9.81, 52.98], [-9.84, 52.97], [-9.91, 52.97], [-9.97, 52.95], [-9.99, 52.93], [-9.97, 52.91], [-9.93, 52.9], [-9.9, 52.88], [-9.89, 52.85], [-9.9, 52.83], [-9.94, 52.82], [-9.98, 52.8], [-9.98, 52.78], [-9.95, 52.76], [-9.91, 52.74], [-9.89, 52.72], [-9.91, 52.7], [-9.95, 52.68], [-9.98, 52.67], [-9.99, 52.65], [-9.97, 52.63], [-9.94, 52.61], [-9.91, 52.59], [-9.9, 52.57], [-9.91, 52.55], [-9.93, 52.53], [-9.98, 52.51], [-10.02, 52.5], [-10.06, 52.49], [-10.09, 52.48], [-10.13, 52.48], [-10.17, 52.49], [-10.22, 52.5], [-10.27, 52.51], [-10.31, 52.52], [-10.36, 52.53], [-10.4, 52.54], [-10.43, 52.55], [-10.45, 52.54], [-10.44, 52.52], [-10.41, 52.49], [-10.38, 52.46], [-10.36, 52.44], [-10.32, 52.41], [-10.26, 52.37], [-10.21, 52.34], [-10.17, 52.32], [-10.13, 52.3], [-10.09, 52.27], [-10.06, 52.24], [-10.05, 52.21], [-10.07, 52.19], [-10.12, 52.18], [-10.17, 52.19], [-10.21, 52.22], [-10.24, 52.25], [-10.27, 52.27], [-10.29, 52.26], [-10.27, 52.23], [-10.23, 52.2], [-10.19, 52.17], [-10.15, 52.13], [-10.13, 52.1], [-10.13, 52.07], [-10.15, 52.05], [-10.19, 52.04], [-10.23, 52.04], [-10.26, 52.05], [-10.27, 52.03], [-10.25, 52.01], [-10.22, 51.99], [-10.19, 51.97], [-10.16, 51.95], [-10.13, 51.93], [-10.1, 51.91], [-10.07, 51.89], [-10.04, 51.87], [-10.0, 51.86], [-9.95, 51.87], [-9.91, 51.88], [-9.87, 51.87], [-9.83, 51.86], [-9.78, 51.85], [-9.74, 51.84], [-9.68, 51.83], [-9.62, 51.84], [-9.58, 51.85], [-9.54, 51.84], [-9.5, 51.82], [-9.46, 51.8], [-9.43, 51.79], [-9.39, 51.8], [-9.36, 51.82], [-9.32, 51.82], [-9.27, 51.8], [-9.23, 51.79], [-9.18, 51.8], [-9.14, 51.81], [-9.09, 51.81], [-9.05, 51.8], [-9.01, 51.79], [-8.97, 51.78], [-8.93, 51.77], [-8.88, 51.76], [-8.84, 51.76], [-8.79, 51.77], [-8.75, 51.78], [-8.7, 51.79], [-8.65, 51.79], [-8.6, 51.78], [-8.55, 51.76], [-8.51, 51.75], [-8.47, 51.75], [-8.44, 51.76], [-8.4, 51.78], [-8.36, 51.81], [-8.33, 51.83], [-8.29, 51.84], [-8.24, 51.84], [-8.2, 51.83], [-8.17, 51.82], [-8.14, 51.81], [-8.1, 51.82], [-8.07, 51.83], [-8.04, 51.84], [-8.01, 51.86], [-7.98, 51.87], [-7.95, 51.86], [-7.91, 51.85], [-7.87, 51.84], [-7.83, 51.83], [-7.78, 51.83], [-7.74, 51.84], [-7.69, 51.85], [-7.64, 51.85], [-7.59, 51.84], [-7.56, 51.82], [-7.52, 51.81], [-7.48, 51.82], [-7.44, 51.84], [-7.4, 51.86], [-7.37, 51.89], [-7.35, 51.92], [-7.34, 51.95], [-7.35, 51.98], [-7.37, 52.0], [-7.39, 52.03], [-7.4, 52.06], [-7.38, 52.08], [-7.35, 52.09], [-7.3, 52.09], [-7.26, 52.08], [-7.21, 52.08], [-7.16, 52.09], [-7.11, 52.1], [-7.07, 52.12], [-7.04, 52.14], [-7.0, 52.16], [-6.96, 52.18], [-6.91, 52.19], [-6.86, 52.2], [-6.82, 52.21], [-6.77, 52.22], [-6.73, 52.22], [-6.7, 52.21], [-6.67, 52.2], [-6.64, 52.19], [-6.6, 52.18], [-6.56, 52.17], [-6.51, 52.17], [-6.47, 52.18], [-6.43, 52.2], [-6.4, 52.22], [-6.38, 52.25], [-6.36, 52.28], [-6.34, 52.31], [-6.32, 52.34], [-6.29, 52.36], [-6.25, 52.37], [-6.22, 52.35], [-6.2, 52.33], [-6.19, 52.3], [-6.18, 52.27], [-6.17, 52.24], [-6.16, 52.21], [-6.15, 52.17], [-6.15, 52.14], [-6.16, 52.1], [-6.18, 52.07], [-6.2, 52.05], [-6.22, 52.02], [-6.23, 51.99], [-6.23, 51.96], [-6.22, 51.93], [-6.2, 51.9], [-6.18, 51.88], [-6.15, 51.86], [-6.12, 51.84], [-6.08, 51.82], [-6.04, 51.81], [-6.0, 51.8], [-5.96, 51.8], [-5.92, 51.81], [-5.89, 51.82], [-5.86, 51.83], [-5.84, 51.84], [-5.83, 51.87], [-5.84, 51.9], [-5.86, 51.93], [-5.87, 51.96], [-5.87, 51.99], [-5.86, 52.02], [-5.84, 52.04], [-5.82, 52.06], [-5.8, 52.08], [-5.79, 52.11], [-5.8, 52.14], [-5.82, 52.16], [-5.84, 52.18], [-5.87, 52.2], [-5.9, 52.21], [-5.93, 52.22], [-5.96, 52.22], [-5.99, 52.21], [-6.02, 52.21], [-6.05, 52.22], [-6.07, 52.24], [-6.08, 52.27], [-6.07, 52.3], [-6.05, 52.33], [-6.03, 52.36], [-6.02, 52.39], [-6.02, 52.42], [-6.03, 52.45], [-6.04, 52.48], [-6.04, 52.51], [-6.03, 52.54], [-6.02, 52.57], [-6.01, 52.6], [-6.01, 52.63], [-6.01, 52.66], [-6.02, 52.69], [-6.03, 52.72], [-6.05, 52.74], [-6.07, 52.76], [-6.1, 52.78], [-6.12, 52.8], [-6.13, 52.83], [-6.13, 52.86], [-6.13, 52.89], [-6.12, 52.92], [-6.11, 52.95], [-6.1, 52.98], [-6.1, 53.01], [-6.1, 53.04], [-6.11, 53.07], [-6.12, 53.1], [-6.13, 53.13], [-6.14, 53.16], [-6.15, 53.19], [-6.15, 53.22], [-6.14, 53.25], [-6.13, 53.28], [-6.12, 53.31], [-6.12, 53.34], [-6.13, 53.37], [-6.14, 53.4], [-6.16, 53.43], [-6.18, 53.45], [-6.2, 53.47], [-6.22, 53.49], [-6.24, 53.51], [-6.24, 53.54], [-6.23, 53.57], [-6.21, 53.59], [-6.18, 53.61], [-6.14, 53.62], [-6.1, 53.62], [-6.07, 53.61], [-6.04, 53.6], [-6.01, 53.59], [-5.97, 53.58], [-5.93, 53.57], [-5.9, 53.56], [-5.87, 53.55], [-5.85, 53.53], [-5.84, 53.51], [-5.84, 53.48], [-5.85, 53.45], [-5.87, 53.43], [-5.9, 53.42], [-5.92, 53.41], [-5.94, 53.39], [-5.95, 53.37], [-5.94, 53.35], [-5.93, 53.33], [-5.92, 53.3], [-5.93, 53.28], [-5.95, 53.26], [-5.98, 53.25], [-6.01, 53.24], [-6.04, 53.24], [-6.06, 53.23], [-6.07, 53.21], [-6.07, 53.19], [-6.05, 53.17], [-6.02, 53.16], [-5.99, 53.16], [-5.97, 53.17], [-5.95, 53.19], [-5.93, 53.21], [-5.9, 53.22], [-5.87, 53.23], [-5.84, 53.23], [-5.8, 53.22], [-5.77, 53.21], [-5.74, 53.2], [-5.71, 53.19], [-5.69, 53.17], [-5.67, 53.15], [-5.66, 53.13], [-5.65, 53.1], [-5.66, 53.08], [-5.67, 53.06], [-5.69, 53.04], [-5.7, 53.02], [-5.71, 52.99], [-5.71, 52.97], [-5.7, 52.94], [-5.69, 52.92], [-5.69, 52.89], [-5.7, 52.87], [-5.73, 52.86], [-5.76, 52.86], [-5.79, 52.87], [-5.82, 52.87], [-5.84, 52.86], [-5.85, 52.83], [-5.84, 52.81], [-5.82, 52.79], [-5.79, 52.77], [-5.77, 52.75], [-5.76, 52.73], [-5.76, 52.7], [-5.77, 52.68], [-5.78, 52.65], [-5.79, 52.63], [-5.8, 52.6], [-5.8, 52.57], [-5.8, 52.54], [-5.79, 52.51], [-5.79, 52.48], [-5.8, 52.45], [-5.81, 52.43], [-5.83, 52.41], [-5.86, 52.4], [-5.89, 52.39], [-5.92, 52.38], [-5.94, 52.36], [-5.94, 52.33], [-5.93, 52.31], [-5.92, 52.28], [-5.92, 52.26], [-5.93, 52.23], [-5.96, 52.22], [-5.54, 55.2]];
+// ── Map init ──────────────────────────────────────────────────
+var BOUNDS=L.latLngBounds([51.2,-10.8],[55.5,-5.5]);
+function calcMinZoom(){
+  var h=Math.max(window.innerHeight-100,400);
+  var s=(55.5-51.2)*Math.PI/180;
+  for(var z=5;z<=10;z++){var px=256*Math.pow(2,z)*s/Math.PI;if(px>=h*0.88)return Math.max(z-1,5);}
+  return 6;
+}
+var minZ=calcMinZoom();
+var map=L.map("map",{center:[53.3,-8.0],zoom:minZ+1,minZoom:minZ,maxZoom:14,
+  maxBounds:BOUNDS.pad(0.12),maxBoundsViscosity:0.85,zoomControl:false});
+L.control.zoom({position:"bottomright"}).addTo(map);
+
+// ── Markers & interaction ──────────────────────────────────────
+var markerMap={};
+var layers={};
+Object.keys(CATS).forEach(function(k){layers[k]=[];});
+var activeFilter=null;
+var activeEra="";
+
+function makeIcon(cat,dim){
+  return L.divIcon({className:"miracle-icon"+(dim?" dimmed":""),
+    html:cat.icon,iconSize:[18,18],iconAnchor:[9,9]});
+}
+
+ENTRIES.forEach(function(e){
+  var cat=CATS[e.category]||CATS.other_miracle;
+  var m=L.marker([e.lat,e.lng],{icon:makeIcon(cat,false)});
+  m.on("click",function(ev){L.DomEvent.stopPropagation(ev);openCard(e,cat,m);});
+  m.addTo(map);
+  markerMap[e.id]=m;
+  (layers[e.category]=layers[e.category]||[]).push(e.id);
+});
+
+// ── Island fill — ROI from world-atlas, NI filtered from UK MultiPolygon ──
+// Both come from the same dataset so their shared border is topologically identical — no seam.
+(function loadIrelandOutline() {
+  var style = {fillColor:'#fff', fillOpacity:1, color:'#fff', weight:2, opacity:1, interactive:false};
+  var topoScript = document.createElement('script');
+  topoScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js';
+  topoScript.onload = function() {
+    // Pane for county borders — always above the island fill (overlayPane = 400)
+    map.createPane('countyPane');
+    map.getPane('countyPane').style.zIndex = 450;
+
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-10m.json')
+      .then(function(r){ return r.json(); })
+      .then(function(world) {
+        var features = topojson.feature(world, world.objects.countries).features;
+
+        // ROI (id 372)
+        var roi = features.find(function(f){ return f.id === '372'; });
+        if (roi) L.geoJSON(roi, {style: style, interactive: false}).addTo(map);
+
+        // NI: extract from UK MultiPolygon (id 826) by bounding-box
+        // NI sits entirely within ~54.0–55.4°N, 8.2–5.4°W
+        var uk = features.find(function(f){ return f.id === '826'; });
+        if (uk && uk.geometry.type === 'MultiPolygon') {
+          var niPolys = uk.geometry.coordinates.filter(function(poly) {
+            var pts = poly[0];
+            var lats = pts.map(function(p){ return p[1]; });
+            var lons = pts.map(function(p){ return p[0]; });
+            var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+            var minLon = Math.min.apply(null, lons), maxLon = Math.max.apply(null, lons);
+            // Must be fully within NI's bounding box; Great Britain extends east of -5°
+            return minLat > 53.8 && maxLat < 55.5 && minLon > -8.5 && maxLon < -5.0;
+          });
+          if (niPolys.length) {
+            L.geoJSON(
+              {type:'Feature', geometry:{type:'MultiPolygon', coordinates:niPolys}, properties:{}},
+              {style: style, interactive: false}
+            ).addTo(map);
+          }
+        }
+      })
+      .catch(function(){ drawFallbackIsland(); });
+
+    // ── County borders + labels — all 32 counties (26 ROI + 6 NI) with offshore islands ──
+    var countyLabels = [];
+    fetch('https://gist.githubusercontent.com/carsonfarmer/9791524/raw/irish-counties.topojson')
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        var geojson = topojson.feature(data, data.objects.counties);
+        L.geoJSON(geojson, {
+          pane: 'countyPane',
+          interactive: false,
+          style: {fill:false, color:'#77CBFF', weight:1, opacity:0.5},
+          onEachFeature: function(feature, layer) {
+            var name = feature.id || '';
+            if (!name) return;
+            var center = layer.getBounds().getCenter();
+            countyLabels.push(L.marker(center, {
+              icon: L.divIcon({
+                className: 'county-label',
+                html: name,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+              }),
+              interactive: false,
+              pane: 'countyPane'
+            }));
+          }
+        }).addTo(map);
+
+        // Show labels only when zoomed in
+        function updateCountyLabels() {
+          var show = map.getZoom() >= 9;
+          countyLabels.forEach(function(lbl) {
+            if (show && !map.hasLayer(lbl)) lbl.addTo(map);
+            else if (!show && map.hasLayer(lbl)) map.removeLayer(lbl);
+          });
+        }
+        map.on('zoomend', updateCountyLabels);
+        updateCountyLabels();
+      })
+      .catch(function(e){ console.warn('County borders failed to load:', e); });
+  };
+  topoScript.onerror = function(){ drawFallbackIsland(); };
+  document.head.appendChild(topoScript);
+})();
+
+function drawFallbackIsland() {
+  L.polygon([
+    [55.37,-7.40],[55.33,-7.22],[55.22,-7.14],[55.10,-6.91],
+    [55.18,-6.94],[55.19,-6.86],[55.19,-6.72],[55.21,-6.65],[55.20,-6.57],
+    [55.24,-6.51],[55.24,-6.41],[55.22,-6.26],[55.24,-6.15],
+    [55.19,-6.09],[55.12,-6.03],[55.08,-6.02],
+    [55.03,-5.97],[54.93,-5.86],[54.85,-5.80],
+    [54.77,-5.74],[54.73,-5.80],[54.71,-5.90],
+    [54.67,-5.93],[54.64,-5.82],[54.67,-5.72],[54.66,-5.67],
+    [54.65,-5.58],[54.64,-5.54],[54.63,-5.52],[54.58,-5.49],[54.46,-5.44],
+    [54.40,-5.47],[54.32,-5.54],[54.26,-5.59],
+    [54.22,-5.69],[54.20,-5.83],[54.12,-5.94],[54.07,-6.01],
+    [54.01,-6.17],[53.88,-6.15],[53.68,-6.04],[53.50,-6.08],
+    [53.36,-5.99],[53.22,-6.05],[53.00,-5.94],[52.72,-6.02],
+    [52.52,-6.32],[52.34,-5.98],[52.17,-6.37],
+    [52.12,-6.93],[52.09,-7.62],[51.96,-7.73],[51.80,-8.22],
+    [51.60,-8.53],[51.53,-8.96],[51.47,-9.22],[51.45,-9.80],
+    [51.65,-10.08],[51.92,-9.98],[52.12,-9.68],[52.22,-10.25],
+    [52.56,-9.93],[53.00,-9.43],[53.15,-9.26],[53.36,-9.68],
+    [53.49,-9.98],[53.68,-9.55],[53.82,-9.32],
+    [53.97,-10.16],[54.26,-9.90],[54.33,-9.35],[54.30,-8.44],
+    [54.48,-8.44],[54.65,-8.72],[54.88,-8.62],[55.08,-8.78],
+    [55.14,-8.45],[55.04,-8.22],[54.98,-8.02],
+    [55.10,-7.72],[55.26,-7.55],[55.34,-7.58],[55.37,-7.40]
+  ], {fillColor:'#fff', fillOpacity:1, color:'transparent', weight:0, interactive:false}).addTo(map);
+}
+
+
+
+function applyFilters(){
+  ENTRIES.forEach(function(e){
+    var cat=CATS[e.category]||CATS.other_miracle;
+    var m=markerMap[e.id];
+    var eraMatch=!activeEra||e.era_bucket===activeEra;
+    var catMatch=!activeFilter||e.category===activeFilter;
+    var dim=!eraMatch||!catMatch;
+    m.setIcon(L.divIcon({
+      className:"miracle-icon"+(dim?" dimmed":""),
+      html:cat.icon,iconSize:[18,18],iconAnchor:[9,9]
+    }));
+    if(m.getElement())m.getElement().style.pointerEvents=dim?"none":"auto";
+  });
+  renderSidebar();
+}
+
+document.getElementById("era-select").addEventListener("change",function(){
+  activeEra=this.value;closeCard();applyFilters();
+});
+
+// ── Mobile controls ──
+// Populate category select
+Object.entries(CATS).forEach(function(kv){
+  var opt=document.createElement("option");
+  opt.value=kv[0];opt.textContent=kv[1].label;
+  document.getElementById("mob-cat-select").appendChild(opt);
+});
+document.getElementById("mob-cat-select").addEventListener("change",function(){
+  activeFilter=this.value||null;closeCard();applyFilters();
+});
+document.getElementById("mob-era-select").addEventListener("change",function(){
+  activeEra=this.value;closeCard();applyFilters();
+});
+
+function openCard(e,cat,marker){
+  // Icon box
+  document.getElementById("ic-cat-icon").textContent=cat.icon;
+  // Location / era in header row
+  document.getElementById("ic-meta").textContent=e.county+"  ·  "+e.era;
+  // Name
+  document.getElementById("ic-name").textContent=e.name;
+  // Body
+  var bodyEl=document.getElementById("ic-body");
+  var raw=e.description;
+  var escaped=raw.replace(/&/g,"&amp;").replace(/[<]/g,"&lt;").replace(/[>]/g,"&gt;");
+  var withParas=escaped.split("\n\n").map(function(p){return "<p>"+p.replace(/\n/g,"<br>")+"</p>";}).join("");
+  bodyEl.innerHTML=withParas;
+  // Video
+  var videoEl=document.getElementById("ic-video");
+  if(e.video_url&&e.video_url!=="YOUTUBE_ID_NEEDED"){
+    var ytMatch=e.video_url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]+)/);
+    if(ytMatch){
+      videoEl.innerHTML='<iframe src="https://www.youtube.com/embed/'+ytMatch[1]+'" frameborder="0" allowfullscreen style="width:100%;aspect-ratio:16/9;display:block;margin-bottom:0;"></iframe>';
+    } else {
+      videoEl.innerHTML='';
+    }
+  } else {
+    videoEl.innerHTML='';
+  }
+  // Sources — "Sources:" label + each item on its own line; URLs become green ↗ links
+  var srcEl=document.getElementById("ic-source");
+  if(e.source){
+    // Split on newlines or " | " delimiters; trim each item
+    var items=e.source.split(/\n|\s*\|\s*/).map(function(s){return s.trim();}).filter(Boolean);
+    var html='<span>Sources:</span>';
+    items.forEach(function(item){
+      // If it contains a URL, wrap the URL portion as a green link
+      var linkified=item.replace(/(https?:\/\/[^\s,]+)/g,function(url){
+        // Try to extract a short label from the URL hostname
+        var label=url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,'');
+        return '<a href="'+url+'" target="_blank" rel="noopener">'+label+' ↗</a>';
+      });
+      // If there's no URL at all, still render as a plain black line with ↗ if it looks like a named source
+      if(!/https?:\/\//.test(item)){
+        html+='<span>'+item+'</span>';
+      } else {
+        html+='<span>'+linkified+'</span>';
+      }
+    });
+    srcEl.innerHTML=html;
+    srcEl.style.display='';
+  }else{
+    srcEl.innerHTML='';srcEl.style.display='none';
+  }
+  var card=document.getElementById("info-card");
+  card.classList.add("open");
+  requestAnimationFrame(function(){
+    // On mobile the card is a bottom sheet — CSS handles position, no JS needed
+    if(window.innerWidth<=600){card.style.left="";card.style.top="";return;}
+    var pt=map.latLngToContainerPoint(marker.getLatLng());
+    var mw=document.getElementById("map-wrap");
+    var cw=card.offsetWidth,ch=card.offsetHeight;
+    var x=pt.x+18,y=pt.y-40;
+    if(x+cw>mw.offsetWidth-12)x=pt.x-cw-18;
+    if(y+ch>mw.offsetHeight-12)y=mw.offsetHeight-ch-12;
+    if(x<8)x=8;if(y<8)y=8;
+    card.style.left=x+"px";card.style.top=y+"px";
+  });
+}
+function closeCard(){
+  document.getElementById("info-card").classList.remove("open");
+}
+map.on("click",closeCard);
+
+function isolate(key){
+  activeFilter=(activeFilter===key)?null:key;
+  closeCard();applyFilters();
+}
+
+function renderSidebar(){
+  var list=document.getElementById("cat-list");list.innerHTML="";
+  Object.entries(CATS).forEach(function(kv){
+    var key=kv[0],cat=kv[1];
+    var visible=(layers[key]||[]).filter(function(id){
+      var e=ENTRIES.find(function(x){return x.id===id;});
+      return !activeEra||(e&&e.era_bucket===activeEra);
+    }).length;
+    if(!visible)return;
+    var isActive=activeFilter===key;
+    var dimmed=!isActive&&!!activeFilter;
+    var row=document.createElement("div");
+    row.className="cat-row"+(isActive?" active":"");
+    // Figma layout: icon + label left, × right when active
+    row.innerHTML=
+      '<div class="cat-left">'
+      +'<span class="cat-icon'+(dimmed?' dimmed':'')+'">'+cat.icon+'</span>'
+      +'<span class="cat-name'+(dimmed?' dimmed':'')+'">'+cat.label+'</span>'
+      +'</div>'
+      +(isActive?'<span class="cat-dismiss">&times;</span>':''  );
+    row.onclick=function(){isolate(key);};
+    list.appendChild(row);
+  });
+}
+renderSidebar();
+</script>
+</body>
+</html>
